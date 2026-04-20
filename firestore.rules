@@ -1,0 +1,46 @@
+rules_version = '2';
+
+// FormaStyle Firestore Security Rules
+// ====================================
+// These rules ensure complete data isolation between users.
+// No user can read or modify another user's data.
+// All access requires authentication.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── User Documents ───
+    // Users can only read/write their own user document.
+    // Document ID must match the authenticated user's UID.
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // ─── Wardrobe Items Subcollection ───
+      // Clothing items are stored under each user's document.
+      // Only the owning user can perform CRUD operations.
+      match /wardrobeItems/{itemId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // ─── Outfit Combos Subcollection ───
+      // Saved outfit combinations are private to each user.
+      match /outfitCombos/{comboId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // ─── Body Profiles ───
+    // Body measurement data is sensitive — strictly user-only access.
+    // Document ID matches auth UID for direct lookup without queries.
+    match /bodyProfiles/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // ─── Deny All Other Access ───
+    // Catch-all rule: any collection/document not explicitly matched above
+    // is denied access entirely. This prevents accidental data exposure.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
